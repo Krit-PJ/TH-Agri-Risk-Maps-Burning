@@ -12,8 +12,10 @@
  * Script Property SSO_MODE = off | optional (ค่าเริ่มต้น) | required — off = ปิด endpoint ตัวตนกลางทั้งหมด
  */
 // 3.12.3: ABM = ระบบบริหารจัดการวัสดุเหลือใช้ทางการเกษตร (เจ้าหน้าที่/ผู้บริหาร แยกจาก Green Gain Hub 19 พ.ย. 2569)
+// 3.20.1 (2 ธ.ค. 2569): เอา ABM ออก — ABM 1.9.0 แยกการเข้าสู่ระบบเป็นของตนเอง (เบอร์โทรที่ ABM โดยตรง) ไม่ออกตั๋วให้ ABM อีก
+//   ตัวตนที่เคยมี ABM ในคอลัมน์ systems คงไว้เป็นประวัติ (ไม่ลบ)
 // 3.12.4: person.scope = 'market' (เกษตรกร/ผู้รับซื้อ ใช้ได้เฉพาะ Green Gain Hub) | 'all' — ดู idScope_
-const ID_SYSTEMS = { ARM: 'Agri-Risk Map', GGH: 'Green Gain Hub', SAM: 'KPP Smart Agri-Materials', ABM: 'ระบบบริหารจัดการวัสดุเหลือใช้ทางการเกษตร (ABM)' };
+const ID_SYSTEMS = { ARM: 'Agri-Risk Map', GGH: 'Green Gain Hub', SAM: 'KPP Smart Agri-Materials' };
 const ID_TTL_HOURS = 8;              // ค่าเริ่มต้น
 const ID_REMEMBER_DAYS = 30;         // "จดจำเครื่องนี้" (เฉพาะผู้ที่ไม่มีบัญชีผู้ดูแล Agri-Risk)
 const ID_TICKET_SECONDS = 120;

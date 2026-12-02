@@ -146,13 +146,13 @@ ok(r.ok && !r.ticket && r.prevLogin && r.prevLogin.device === '', 'without aud n
 const row = env.readAll_('People').find(p => p.phone === '0877777777');
 ok(row.lastSystem === 'GGH' && row.prevSystem === 'GGH' && row.status === 'active' && row.fullName === 'ทดสอบ เร็วขึ้น', 'batched row write keeps other columns');
 
-/* 13. 3.12.3: ABM (officer system split from Green Gain Hub) is a known system */
+/* 13. 3.20.1: ABM separated its own sign-in (ABM 1.9.0) — no longer a system of the central identity */
 r = post({ action: 'id_login', phone: '0877777777', system: 'ABM', device: 'Chrome / Windows', aud: 'ABM' });
-ok(r.ok && r.ticket && r.person.systems.includes('ABM'), 'ABM login with aud returns a ticket and marks the system');
-ok(err(post({ action: 'id_redeem', ticket: r.ticket, aud: 'GGH' }), /ไม่ได้ออกให้ระบบนี้/), 'an ABM ticket is not valid for Green Gain Hub');
-ok(post({ action: 'id_redeem', ticket: r.ticket, aud: 'ABM' }).ok, 'redeems for ABM');
-ok(post({ action: 'id_ticket', idToken: r.token, aud: 'ABM' }).ticket, 'id_ticket accepts ABM');
-ok(env.readAll_('People').find(p => p.phone === '0877777777').lastSystem === 'ABM', 'last system ABM');
+ok(r.ok && !r.ticket && !r.person.systems.includes('ABM'), 'ABM gets no ticket and is not marked');
+ok(err(post({ action: 'id_ticket', idToken: r.token, aud: 'ABM' }), /ไม่รู้จักระบบปลายทาง/), 'id_ticket refuses ABM');
+const tAbm = post({ action: 'id_login', phone: '0877777777', system: 'GGH', aud: 'GGH' }).ticket;
+ok(err(post({ action: 'id_redeem', ticket: tAbm, aud: 'ABM' }), /ไม่ได้ออกให้ระบบนี้/), 'ABM cannot redeem tickets');
+ok(!/ABM|ระบบบริหารจัดการวัสดุเหลือใช้/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'kpp-id.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//, '')), 'kpp-id.js no longer lists ABM (consent text included)');
 
 /* 14. 3.12.4: farmers and buyers (registered through Green Gain Hub) carry scope 'market' — officer systems refuse them */
 r = post({ action: 'id_register', phone: '0855555555', fullName: 'ชาวนา ทดสอบ', provinceCode: '62', consent: true, system: 'GGH', aud: 'GGH' });
@@ -160,7 +160,7 @@ ok(r.ok && r.person.scope === 'market', 'registered through GGH → scope market
 ok(post({ action: 'id_redeem', ticket: r.ticket, aud: 'GGH' }).person.scope === 'market', 'redeem tells the target system');
 r = post({ action: 'id_register', phone: '0855555556', fullName: 'ผู้ซื้อ ฟาง', position: 'ผู้รับซื้อ', provinceCode: '62', consent: true, system: 'ARM' });
 ok(r.ok && r.person.scope === 'market', 'position ผู้รับซื้อ → scope market');
-ok(post({ action: 'id_login', phone: '0877777777', system: 'ABM' }).person.scope === 'all', 'officer identity → scope all');
+ok(post({ action: 'id_login', phone: '0877777777', system: 'SAM' }).person.scope === 'all', 'officer identity → scope all');
 ok(/เกษตรกรและผู้รับซื้อใช้ได้เฉพาะ Green Gain Hub/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'kpp-id.js'), 'utf8')), 'consent text says so');
 
-console.log('PASS: ' + n + ' checks — central identity (SSO), tickets, not-me, Mini username/password, ABM, market scope');
+console.log('PASS: ' + n + ' checks — central identity (SSO), tickets, not-me, Mini username/password, ABM removed (3.20.1), market scope');
