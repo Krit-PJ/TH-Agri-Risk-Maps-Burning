@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
-<link rel="stylesheet" href="css/app.css?v=3.20.0"/>
+<link rel="stylesheet" href="css/app.css?v=3.21.0"/>
 </head>
 <body class="bg-paper font-sans text-ink antialiased">
 
@@ -142,8 +142,19 @@
           <select id="filter-subdistrict" class="field w-full" disabled><option value="">เลือกอำเภอก่อน</option></select>
         </div>
         <p id="multi-hint" class="hidden rounded-lg bg-amber-50 p-2 text-xs leading-relaxed text-amber-900">แสดงหลายจังหวัด: คลิกอำเภอบนแผนที่ หรือแถวจังหวัดในตาราง “เปรียบเทียบ HS” เพื่อเปิดดูรายอำเภอ/ตำบลของจังหวัดนั้น · ระดับความเสี่ยงประเมินแยกรายจังหวัด</p>
-        <label class="field-label mt-2" for="filter-land">ประเภทพื้นที่ (LandType)</label>
-        <select id="filter-land" class="field w-full"></select>
+        <span class="field-label mt-2" id="land-label">ประเภทพื้นที่ (LandType)</span>
+        <!-- v3.21 เลือกได้ 1 ประเภทหรือมากกว่า (ค่าเริ่มต้น: พื้นที่เกษตร) -->
+        <div id="land-picker" class="land-picker">
+          <button type="button" id="land-btn" class="field land-btn w-full" aria-haspopup="true" aria-expanded="false" aria-controls="land-panel" aria-labelledby="land-label land-btn-text"><span id="land-btn-text" class="truncate">พื้นที่เกษตร</span><span class="land-caret" aria-hidden="true">▾</span></button>
+          <div id="land-panel" class="land-panel hidden" role="group" aria-labelledby="land-label">
+            <div id="land-options"></div>
+            <div class="land-actions">
+              <button type="button" data-land-quick="default">ค่าเริ่มต้น</button>
+              <button type="button" data-land-quick="all">เลือกทุกประเภท</button>
+            </div>
+            <p id="land-hint" class="land-hint">เลือกได้มากกว่า 1 ประเภท · ต้องเลือกอย่างน้อย 1 ประเภท</p>
+          </div>
+        </div>
         <label class="field-label mt-2" for="filter-crop">ชนิดพืช (PlantType)</label>
         <select id="filter-crop" class="field w-full"><option value="">ทุกชนิดพืช</option></select>
         <div class="mt-3 flex gap-2">
@@ -661,14 +672,14 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js" defer></script>
 <!-- App -->
-<script src="js/config.js?v=3.20.0"></script>
-<script src="js/api.js?v=3.20.0"></script>
-<script src="js/geo.js?v=3.20.0"></script>
-<script src="js/map.js?v=3.20.0"></script>
-<script src="js/dashboard.js?v=3.20.0"></script>
-<script src="js/report.js?v=3.20.0"></script>
+<script src="js/config.js?v=3.21.0"></script>
+<script src="js/api.js?v=3.21.0"></script>
+<script src="js/geo.js?v=3.21.0"></script>
+<script src="js/map.js?v=3.21.0"></script>
+<script src="js/dashboard.js?v=3.21.0"></script>
+<script src="js/report.js?v=3.21.0"></script>
 <script src="js/kpp-id.js?v=3.20.1"></script>
 <script src="js/admin.js?v=3.20.1"></script>
-<script src="js/app.js?v=3.20.0"></script>
+<script src="js/app.js?v=3.21.0"></script>
 </body>
 </html>

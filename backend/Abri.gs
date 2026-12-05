@@ -55,7 +55,7 @@ function riskAbri_(prov, endIso, landIn) {
 
   const months = {}; dataMonths_().forEach(m => { months[seasonOfDate_(m + '-01')] = (months[seasonOfDate_(m + '-01')] || 0) + 1; });
   const base = H.filter(s => months[s]);   // ปีฐานที่มีข้อมูล
-  const agri = AGRI_LANDS.indexOf(land) >= 0, crop = cropRai_(), names = geoNames_();
+  const agri = landIsAgri_(land), crop = cropRai_(), names = geoNames_();
   const tams = Object.keys(unitArea_().subdistrict).filter(c => c.slice(0, 2) === prov);
   const T = {}; tams.forEach(c => { T[c] = { n: {}, hs0: 0, plant: {} }; });
   hsActive_(prov, source).forEach(r => {

@@ -28,7 +28,7 @@ function m4Score_(R) {
 function m4Level_(s) { return s < M4_CUTS[0] ? 0 : s < M4_CUTS[1] ? 1 : s < M4_CUTS[2] ? 2 : 3; }
 function m4Applicable_(prov, land) {
   const l = landParam_(land), cr = cropRai_();
-  return AGRI_LANDS.indexOf(l) >= 0 && Object.keys(cr).some(c => c.slice(0, 2) === prov);
+  return landIsAgri_(l) && Object.keys(cr).some(c => c.slice(0, 2) === prov);
 }
 
 /** หน่วยตรวจพบ (กริด 500 ม.–วัน) รายตำบลรายฤดู จากจุด NASA FIRMS ดาวเทียม Suomi-NPP ของจังหวัด (ชุดข้อมูลที่เปิดใช้งาน) */
