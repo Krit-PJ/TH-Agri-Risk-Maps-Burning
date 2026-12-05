@@ -424,8 +424,17 @@ function inactiveBatches_() {
   INACTIVE_MEMO_ = set;
   return set;
 }
-/** ประเภทพื้นที่ที่ขอดู: หนึ่งใน LAND_TYPES หรือ ALL (ค่าอื่น/ว่าง = พื้นที่เกษตร) */
-function landParam_(v) { const s = String(v || '').trim(); return s.toUpperCase() === 'ALL' ? 'ALL' : (LAND_TYPES.indexOf(s) >= 0 ? s : DEFAULT_LAND); }
+/** ประเภทพื้นที่ที่ขอดู (v3.21 เลือกได้หลายประเภท): ชื่อใน LAND_TYPES 1 ชื่อหรือหลายชื่อคั่นด้วย , หรือ ALL
+ *  คืนค่ามาตรฐาน (ใช้เป็นคีย์แคช): ประเภทเดียว = ชื่อเดิม · หลายประเภท = เรียงตาม LAND_TYPES คั่นด้วย , · ครบทุกประเภท = ALL · ค่าอื่น/ว่าง = พื้นที่เกษตร */
+function landParam_(v) {
+  const s = String(v || '').trim();
+  if (s.toUpperCase() === 'ALL') return 'ALL';
+  const pick = s.split(',').map(x => x.trim()), sel = LAND_TYPES.filter(l => pick.indexOf(l) >= 0);
+  if (!sel.length) return DEFAULT_LAND;
+  return sel.length === LAND_TYPES.length ? 'ALL' : sel.join(',');
+}
+/** ทุกประเภทที่เลือกเป็นพื้นที่เพาะปลูก (พื้นที่เกษตร / เขต สปก.) — ใช้ตัดสินการไม่นับ PlantType = พื้นที่ป่า และพื้นที่เพาะปลูกของ M4/M5 */
+function landIsAgri_(land) { return land !== 'ALL' && String(land).split(',').every(l => AGRI_LANDS.indexOf(l) >= 0); }
 function rowLand_(v) { const s = String(v || '').trim(); return s || DEFAULT_LAND; }
 
 /* ---------- ดาวเทียม (v3.9): ใช้ NOAA-20 ตั้งแต่วันแรกที่จังหวัดมีข้อมูล NOAA-20 ก่อนหน้านั้นใช้ดาวเทียมอื่น (Suomi-NPP) ----------
@@ -454,7 +463,13 @@ function dataMonths_() {
   Object.keys(props).forEach(k => { if (k.indexOf('months:' + src + ':') === 0) String(props[k] || '').split(',').forEach(m => { if (m) set[m] = 1; }); });
   return Object.keys(set).sort();
 }
-function landMatch_(land, v) { return land === 'ALL' || rowLand_(v) === land; }
+let LAND_SET_ = {};
+function landMatch_(land, v) {
+  if (land === 'ALL') return true;
+  if (land.indexOf(',') < 0) return rowLand_(v) === land;
+  const set = LAND_SET_[land] || (LAND_SET_[land] = land.split(',').reduce((o, l) => (o[l] = 1, o), {}));
+  return set[rowLand_(v)] === 1;
+}
 
 function hsRowFrom_(r, batchId, at, source) {
   const id = String(r.id || '').trim() || [r.date, r.time, r.lat, r.lng].join('_');

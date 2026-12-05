@@ -61,7 +61,7 @@ function riskM5_(prov, endIso, landIn) {
   if (range.last && end > range.last) end = range.last;
   if (!end) return { ok: true, empty: true, model: 'M5', land: land, source: source };
   const S = seasonOfDate_(end), yw = m5Years_(S, end), H = yw.H, W = yw.W;   // S = ปีงบที่เลือก
-  const agri = AGRI_LANDS.indexOf(land) >= 0, crop = cropRai_(), area = unitArea_().subdistrict, names = geoNames_();
+  const agri = landIsAgri_(land), crop = cropRai_(), area = unitArea_().subdistrict, names = geoNames_();
   const tams = Object.keys(area).filter(c => c.slice(0, 2) === prov);
   const denom = c => agri ? (crop[c] || 0) : (area[c] || 0);
   const fyStart = (S - 544) + '-10-01';

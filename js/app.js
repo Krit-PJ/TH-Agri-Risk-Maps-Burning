@@ -245,7 +245,13 @@ const App = (() => {
       if (token === loadToken) { location.hash = ''; }
     } finally { if (token === loadToken) setLoading(false); }
   }
-  function currentLand() { return el('filter-land')?.value || CONFIG.DEFAULT_LAND; }
+  /* v3.21 ประเภทพื้นที่เลือกได้ 1 ประเภทหรือมากกว่า — ค่าเริ่มต้น = พื้นที่เกษตร (เหมือนเดิม)
+   * ค่าที่ส่ง Backend: ประเภทเดียว = ชื่อเดิม · หลายประเภท = เรียงตาม CONFIG.LAND_TYPES คั่นด้วย , · ครบทุกประเภท = ALL */
+  let landSel = new Set([CONFIG.DEFAULT_LAND]), landTimer = null;
+  function currentLand() {
+    const a = CONFIG.LAND_TYPES.filter(l => landSel.has(l));
+    return !a.length ? CONFIG.DEFAULT_LAND : a.length === CONFIG.LAND_TYPES.length ? 'ALL' : a.join(',');
+  }
   /** เปลี่ยนประเภทพื้นที่: โหลดจุดความร้อนของประเภทที่เลือกใหม่ (คงช่วงเวลา/อำเภอที่เลือกไว้) แล้วประเมินใหม่ */
   async function changeLand() {
     if (!current) return;
@@ -263,7 +269,7 @@ const App = (() => {
       finally { if (token === loadToken) setLoading(false); }
       return;
     }
-    setLoading(true, `กำลังโหลดจุดความร้อน${landLabel(currentLand())}…`);
+    setLoading(true, `กำลังโหลดจุดความร้อน (${landShort(currentLand())})…`);
     try {
       const hs = await Api.get('hotspots', { province: code, land: currentLand() });
       if (token !== loadToken) return;
@@ -275,11 +281,52 @@ const App = (() => {
     } catch (err) { Admin.toast('โหลดข้อมูลไม่สำเร็จ: ' + err.message, 'error'); }
     finally { if (token === loadToken) setLoading(false); }
   }
-  const landLabel = l => l === 'ALL' ? 'ทุกประเภทพื้นที่' : l;
+  /** ข้อความประเภทพื้นที่ (สถานะ/รายงาน): ทุกประเภท · ชื่อเดียว · หลายชื่อคั่นด้วย , */
+  const landLabel = l => l === 'ALL' ? 'ทุกประเภทพื้นที่' : String(l).split(',').join(', ');
+  /** ข้อความสั้นบนปุ่ม */
+  const landShort = l => { if (l === 'ALL') return 'ทุกประเภทพื้นที่'; const a = String(l).split(','); return a.length <= 2 ? a.join(' + ') : `${a.length} ประเภทพื้นที่`; };
   function populateLands() {
-    const sel = el('filter-land'); if (!sel || sel.options.length) return;
-    sel.innerHTML = CONFIG.LAND_TYPES.map(l => `<option value="${l}">${l}${l === CONFIG.DEFAULT_LAND ? ' (ค่าเริ่มต้น)' : ''}</option>`).join('') + '<option value="ALL">ทุกประเภทพื้นที่</option>';
-    sel.value = CONFIG.DEFAULT_LAND;
+    const box = el('land-options'); if (!box || box.childElementCount) return;
+    box.innerHTML = CONFIG.LAND_TYPES.map((l, i) => `<label class="land-opt"><input type="checkbox" value="${l}" id="land-${i}"${landSel.has(l) ? ' checked' : ''}><span>${l}${l === CONFIG.DEFAULT_LAND ? ' <em>(ค่าเริ่มต้น)</em>' : ''}</span></label>`).join('');
+    renderLandButton();
+  }
+  function renderLandButton() {
+    const v = currentLand(), t = el('land-btn-text');
+    if (t) { t.textContent = landShort(v); el('land-btn').title = `ประเภทพื้นที่: ${landLabel(v)}`; }
+    el('land-btn')?.classList.toggle('is-custom', v !== CONFIG.DEFAULT_LAND);
+    el('land-options')?.querySelectorAll('input').forEach(c => { c.checked = landSel.has(c.value); });
+  }
+  /** ตั้งค่าประเภทพื้นที่ (Set/Array) แล้วโหลดใหม่ถ้าค่าเปลี่ยน — หน่วง 0.6 วินาทีให้ติ๊กหลายช่องติดกันได้โดยโหลดครั้งเดียว */
+  function setLands(list, { now = false } = {}) {
+    const before = currentLand();
+    landSel = new Set(list.length ? list : [CONFIG.DEFAULT_LAND]);
+    renderLandButton();
+    if (currentLand() === before || !current) return;
+    clearTimeout(landTimer);
+    if (now) changeLand(); else landTimer = setTimeout(changeLand, 600);
+  }
+  function toggleLandPanel(open) {
+    const p = el('land-panel'), b = el('land-btn'); if (!p) return;
+    const on = open ?? p.classList.contains('hidden');
+    p.classList.toggle('hidden', !on); b.setAttribute('aria-expanded', String(on));
+  }
+  function bindLandPicker() {
+    populateLands();
+    el('land-btn').addEventListener('click', () => toggleLandPanel());
+    el('land-options').addEventListener('change', e => {
+      const c = e.target; if (c.type !== 'checkbox') return;
+      const next = new Set(landSel); c.checked ? next.add(c.value) : next.delete(c.value);
+      if (!next.size) {   // ต้องเลือกอย่างน้อย 1 ประเภท
+        c.checked = true; const h = el('land-hint'); h.classList.add('is-warn'); setTimeout(() => h.classList.remove('is-warn'), 1600); return;
+      }
+      setLands([...next]);
+    });
+    el('land-panel').addEventListener('click', e => {
+      const q = e.target.closest('[data-land-quick]'); if (!q) return;
+      setLands(q.dataset.landQuick === 'all' ? CONFIG.LAND_TYPES.slice() : [CONFIG.DEFAULT_LAND]);
+    });
+    document.addEventListener('click', e => { if (!e.target.closest('#land-picker')) toggleLandPanel(false); });
+    el('land-picker').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); toggleLandPanel(false); el('land-btn').focus(); } });
   }
   function setLoading(on, text) { el('map-loading').classList.toggle('hidden', !on); el('map-loading').classList.toggle('grid', on); if (text) el('map-loading-text').textContent = text; }
 
@@ -388,11 +435,11 @@ const App = (() => {
     el('filter-district').addEventListener('change', () => { populateSubdistricts(); applyCurrent(); });
     el('filter-subdistrict').addEventListener('change', applyCurrent);
     el('filter-crop').addEventListener('change', applyCurrent);
-    el('filter-land').addEventListener('change', changeLand);
+    bindLandPicker();
     el('btn-reset-filter').addEventListener('click', () => {
       el('filter-district').value = ''; populateSubdistricts(); el('filter-crop').value = '';
       if (current?.defaultRange) { const r = current.defaultRange; setRangeUI(r.startYear, r.startMonth, r.endYear, r.endMonth); appliedRange = { ...r }; syncFySelect(); }
-      if (currentLand() !== CONFIG.DEFAULT_LAND) { el('filter-land').value = CONFIG.DEFAULT_LAND; changeLand(); } else applyCurrent();
+      if (currentLand() !== CONFIG.DEFAULT_LAND) { toggleLandPanel(false); setLands([CONFIG.DEFAULT_LAND], { now: true }); } else applyCurrent();
     });
     // v3.14: เลือกปีงบ → ช่องเดือน/ปีเปลี่ยนตาม และแสดงข้อมูลทันที · เปลี่ยนเดือน/ปีเอง → ช่องปีงบปรับตาม (หรือ "กำหนดเอง") และแสดงข้อมูลทันที
     el('range-fy')?.addEventListener('change', () => {
