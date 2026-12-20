@@ -97,10 +97,10 @@ function setup() {
   if (!findRow_('Settings', r => r.key === 'counter_total')) appendObj_('Settings', { key: 'counter_total', value: '0' });
   if (!findRow_('Settings', r => r.key === 'guide_url')) appendObj_('Settings', { key: 'guide_url', value: '' });
   if (!findRow_('Settings', r => r.key === 'hs_source')) appendObj_('Settings', { key: 'hs_source', value: 'AGENCY' });
-  if (!findRow_('Settings', r => r.key === 'risk_model')) appendObj_('Settings', { key: 'risk_model', value: 'ABRI' });
+  if (!findRow_('Settings', r => r.key === 'risk_model')) appendObj_('Settings', { key: 'risk_model', value: RISK_MODEL_DEFAULT });
   // v3.9: สูตร Model 3 / Model 1 ถูกนำออก — ค่าที่ไม่ใช้แล้วเปลี่ยนเป็นค่าเริ่มต้น
   const rm = findRow_('Settings', r => r.key === 'risk_model');
-  if (rm && RISK_MODELS.indexOf(String(rm.value).toUpperCase()) < 0) updateRow_('Settings', rm._row, { value: 'ABRI' });
+  if (rm && RISK_MODELS.indexOf(String(rm.value).toUpperCase()) < 0) updateRow_('Settings', rm._row, { value: RISK_MODEL_DEFAULT });
   trimHsColumns_();
   props.setProperty('SETUP_VERSION', SETUP_VERSION);
   bumpCache_('all');

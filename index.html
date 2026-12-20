@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
-<link rel="stylesheet" href="css/app.css?v=3.21.0"/>
+<link rel="stylesheet" href="css/app.css?v=3.22.0"/>
 </head>
 <body class="bg-paper font-sans text-ink antialiased">
 
@@ -175,7 +175,7 @@
       <section class="panel-sec" id="risk-methodology">
         <h3 class="panel-h">เกณฑ์ระดับความเสี่ยง</h3>
         <ul class="space-y-1.5 text-sm" id="risk-criteria"></ul>
-        <p class="mt-2 text-xs leading-relaxed text-ink-soft">ค่าเริ่มต้น ABRI-2Y: จำนวนจุดความร้อนสะสม 2 ปีงบประมาณก่อนปีที่ประเมิน (เช่น ประเมินปีงบ 2570 ใช้ปีงบ 2568–2569) จัดลำดับเทียบพื้นที่ในจังหวัดเดียวกัน พื้นที่ที่มีจุดรวมน้อยกว่า 3 จุด = ต่ำ · เป็นระดับความเสี่ยงเชิงประวัติเพื่อกำหนดพื้นที่เป้าหมายส่งเสริมการลดเผา ไม่ใช่การทำนาย และไม่ใช่จำนวนจุดของช่วงที่เลือก</p>
+        <p id="risk-method-note" class="mt-2 text-xs leading-relaxed text-ink-soft">ค่าเริ่มต้น ABRI-ALL: จำนวนจุดความร้อนรวมจากข้อมูลดาวเทียมทั้งหมดถึงข้อมูลล่าสุด จัดลำดับด้วย Percentile เทียบพื้นที่ในจังหวัดเดียวกัน พื้นที่ที่มีจุดรวมน้อยกว่า 3 จุด = ต่ำ · ผลปรับตามข้อมูลที่นำเข้าใหม่ · เป็นระดับความเสี่ยงเชิงประวัติ ไม่ใช่การทำนาย และไม่ใช่จำนวนจุดของช่วงที่เลือก</p>
         <a id="risk-guide-link" href="docs/Agri-Risk-Manual.pdf" class="btn-ghost btn-sm mt-3 w-full justify-center" target="_blank" rel="noopener noreferrer">คู่มือการใช้งานและการประเมินความเสี่ยง (PDF)</a>
       </section>
     </div>
@@ -552,7 +552,9 @@
           </fieldset>
           <fieldset class="rounded-xl border border-line p-3">
             <legend class="px-1 text-sm font-semibold">สูตรประเมินความเสี่ยง (เลือกใช้ได้ครั้งละ 1 สูตร มีผลทั้งระบบ)</legend>
-            <label class="chip mb-1.5"><input type="radio" name="set-model" value="ABRI"/> ABRI-2Y (ค่าเริ่มต้น) — จำนวนจุดความร้อนสะสม 2 ปีงบฐาน (ปีงบ Y−2, Y−1) จัดลำดับภายในจังหวัด · จุดตัด 50/75/90 · จุดรวม &lt; 3 = ต่ำ</label>
+            <label class="chip mb-1.5"><input type="radio" name="set-model" value="ABRIALL"/> ABRI-ALL (ค่าเริ่มต้น) — จำนวนจุดความร้อนรวมทุกปีงบ ถึงข้อมูลล่าสุด จัดลำดับภายในจังหวัด · จุดตัด 50/75/90 · จุดรวม &lt; 3 = ต่ำ · ผลปรับตามข้อมูลที่นำเข้าใหม่</label>
+            <label class="chip mb-1.5"><input type="radio" name="set-model" value="ABRIALLM"/> ABRI-ALL-M — จุดความร้อนต่อปีโดยเฉลี่ย ปรับตามเดือนที่มีข้อมูล (ทุกปี/ทุกฤดูมีน้ำหนักเท่ากัน) ทุกปีงบถึงข้อมูลล่าสุด · จัดลำดับและจุดตัดเหมือน ABRI-ALL</label>
+            <label class="chip mb-1.5"><input type="radio" name="set-model" value="ABRI"/> ABRI-2Y — จำนวนจุดความร้อนสะสม 2 ปีงบฐาน (ปีงบ Y−2, Y−1) ตรึงตลอดปีงบ เหมาะกำหนดพื้นที่เป้าหมายประจำปี · จุดตัด 50/75/90 · จุดรวม &lt; 3 = ต่ำ</label>
             <label class="chip mb-1.5"><input type="radio" name="set-model" value="M5"/> Model 5 — ความหนาแน่นต่อพื้นที่เกษตร 70% + การเผาซ้ำ 30% (2–3 ปีงบ) จัดลำดับภายในจังหวัด</label>
             <label class="chip"><input type="radio" name="set-model" value="M4"/> Model 4 — ความหนาแน่นการตรวจพบไฟเกษตร (NASA FIRMS) ต่อพื้นที่เพาะปลูก · เกณฑ์กลางเดียวกันทุกจังหวัด</label>
             <p class="mt-2 text-xs text-ink-soft">ทุกสูตรประเมินจากข้อมูลที่ผ่านมา ไม่ใช่การทำนาย · ABRI-2Y และ Model 5 ใช้ข้อมูลและเกณฑ์ของแต่ละจังหวัด · Model 4 ใช้เกณฑ์กลางเทียบข้ามจังหวัดได้ · รายละเอียดในคู่มือหัวข้อ 4</p>
@@ -672,14 +674,14 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js" defer></script>
 <!-- App -->
-<script src="js/config.js?v=3.21.0"></script>
-<script src="js/api.js?v=3.21.0"></script>
-<script src="js/geo.js?v=3.21.0"></script>
-<script src="js/map.js?v=3.21.0"></script>
-<script src="js/dashboard.js?v=3.21.0"></script>
-<script src="js/report.js?v=3.21.0"></script>
+<script src="js/config.js?v=3.22.0"></script>
+<script src="js/api.js?v=3.22.0"></script>
+<script src="js/geo.js?v=3.22.0"></script>
+<script src="js/map.js?v=3.22.0"></script>
+<script src="js/dashboard.js?v=3.22.0"></script>
+<script src="js/report.js?v=3.22.0"></script>
 <script src="js/kpp-id.js?v=3.20.1"></script>
 <script src="js/admin.js?v=3.20.1"></script>
-<script src="js/app.js?v=3.21.0"></script>
+<script src="js/app.js?v=3.22.0"></script>
 </body>
 </html>
