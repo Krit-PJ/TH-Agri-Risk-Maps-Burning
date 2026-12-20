@@ -1,16 +1,22 @@
 /* ============================== RISK: สูตรที่เลือกใช้ได้ และฟังก์ชันร่วม ==============================
  * สูตรประเมินความเสี่ยง (ตั้งค่าระบบ risk_model เลือกได้ครั้งละ 1 สูตร มีผลทั้งระบบ):
- *   ABRI = ABRI-2Y v1.0 (ค่าเริ่มต้น, Abri.gs)  — จำนวนจุดความร้อนสะสม 2 ปีงบฐาน จัดลำดับภายในจังหวัด
+ *   ABRIALL  = ABRI-ALL (ค่าเริ่มต้น v3.22, Abri.gs) — จำนวนจุดความร้อนรวมทุกปีงบถึงข้อมูลล่าสุด จัดลำดับภายในจังหวัด
+ *   ABRIALLM = ABRI-ALL-M (v3.22, Abri.gs)          — จุดความร้อนต่อปีโดยเฉลี่ย ปรับตามเดือนที่มีข้อมูล จัดลำดับภายในจังหวัด
+ *   ABRI = ABRI-2Y v1.0 (Abri.gs)               — จำนวนจุดความร้อนสะสม 2 ปีงบฐาน (ตรึงตลอดปีงบ) จัดลำดับภายในจังหวัด
  *   M5   = Model 5 (Model5.gs)                — ความหนาแน่นต่อพื้นที่เกษตร + การเผาซ้ำ จัดลำดับภายในจังหวัด
  *   M4   = Model 4 (Model4.gs)                — ความหนาแน่นการตรวจพบไฟเกษตร (NASA FIRMS) เทียบเกณฑ์กลางเดียวกันทุกจังหวัด
  * ทุกสูตรเป็นการประเมินจากข้อมูลที่ผ่านมา ระดับเป็นค่าสัมพัทธ์ ไม่ใช่ความน่าจะเป็นการเผา (คู่มือหัวข้อ 4) */
-const RISK_MODELS = ['ABRI', 'M5', 'M4'];
+const RISK_MODELS = ['ABRIALL', 'ABRIALLM', 'ABRI', 'M5', 'M4'];
+const RISK_MODEL_DEFAULT = 'ABRIALL';
+const ALL_MODELS = ['ABRIALL', 'ABRIALLM'];
 const RISK_MODEL_LABELS = {
+  ABRIALL: 'ABRI-ALL: จำนวนจุดความร้อนรวมทุกปีงบถึงข้อมูลล่าสุด (จัดลำดับภายในจังหวัด)',
+  ABRIALLM: 'ABRI-ALL-M: จุดความร้อนต่อปีโดยเฉลี่ย ปรับตามเดือนที่มีข้อมูล ทุกปีงบถึงข้อมูลล่าสุด (จัดลำดับภายในจังหวัด)',
   ABRI: 'ABRI-2Y: ระดับความเสี่ยงเชิงประวัติจากจุดความร้อน 2 ปีงบฐาน (จัดลำดับภายในจังหวัด)',
   M5: 'Model 5: ความหนาแน่นต่อพื้นที่เกษตร + การเผาซ้ำ (จัดลำดับภายในจังหวัด)',
   M4: 'Model 4: ความหนาแน่นการตรวจพบไฟเกษตร NASA FIRMS (เกณฑ์กลางทุกจังหวัด)' };
 const RISK_LEVEL_LABELS = ['ต่ำ', 'ปานกลาง', 'สูง', 'สูงมาก'];
-function riskModel_() { const v = String(setting_('risk_model') || '').toUpperCase(); return RISK_MODELS.indexOf(v) >= 0 ? v : 'ABRI'; }
+function riskModel_() { const v = String(setting_('risk_model') || '').toUpperCase(); return RISK_MODELS.indexOf(v) >= 0 ? v : RISK_MODEL_DEFAULT; }
 
 function hsSource_() { const s = setting_('hs_source').toUpperCase(); return s === 'FIRMS' ? 'FIRMS' : 'AGENCY'; }
 function rowSource_(v) { return String(v || '').toUpperCase() === 'FIRMS' ? 'FIRMS' : 'AGENCY'; }
@@ -69,9 +75,10 @@ function riskForProvince_(prov, endIso, detailed, land, modelIn) {
   prov = String(prov || '').padStart(2, '0');
   if (!PROVINCES[prov]) return { ok: false, error: 'invalid province' };
   let model = RISK_MODELS.indexOf(String(modelIn || '').toUpperCase()) >= 0 ? String(modelIn).toUpperCase() : riskModel_(), fallback = '';
-  if (model === 'M4' && !m4Applicable_(prov, land)) { model = 'ABRI'; fallback = 'Model 4 ใช้กับพื้นที่เกษตร/เขต สปก. ของจังหวัดที่มีข้อมูลพื้นที่เพาะปลูก ประเภทพื้นที่นี้จึงประเมินด้วย ABRI-2Y'; }
-  const end = endIso || defaultEnd_();   // ไม่ระบุวันสิ้นสุด = ปีงบประมาณล่าสุดที่ครบแล้ว (ค่าเริ่มต้นเดียวกับหน้าเว็บ)
-  const r = model === 'M4' ? riskM4_(prov, endIso, land) : model === 'M5' ? riskM5_(prov, end, land) : riskAbri_(prov, end, land);
+  if (model === 'M4' && !m4Applicable_(prov, land)) { model = RISK_MODEL_DEFAULT; fallback = 'Model 4 ใช้กับพื้นที่เกษตร/เขต สปก. ของจังหวัดที่มีข้อมูลพื้นที่เพาะปลูก ประเภทพื้นที่นี้จึงประเมินด้วย ABRI-ALL'; }
+  const end = endIso || defaultEnd_();   // ไม่ระบุวันสิ้นสุด = ปีงบประมาณล่าสุดที่ครบแล้ว (ABRI-2Y/M5) · ABRI-ALL = ข้อมูลล่าสุด
+  const r = ALL_MODELS.indexOf(model) >= 0 ? riskAbriAll_(prov, endIso, land, model)
+    : model === 'M4' ? riskM4_(prov, endIso, land) : model === 'M5' ? riskM5_(prov, end, land) : riskAbri_(prov, end, land);
   if (r.empty) return r;
   // คอลัมน์สาธารณะ: ระดับ + จำนวนจุดปีปัจจุบัน (+ จำนวนตำบลระดับสูงในอำเภอ)
   const pub = c => ['level', 'hs0', 'nHigh', 'nTambon'].filter(k => c.indexOf(k) >= 0);
@@ -103,4 +110,16 @@ function hsCompare_(user, b) {
   return { ok: true, province: prov, active: hsSource_(), cols: ['date', 'time', 'dCode', 'sCode', 'plant', 'lat', 'lng', 'source', 'satellite'],
     rows: rows.filter(r => r[0] && !off[String(r[11])] && rowLand_(r[15]) === DEFAULT_LAND)
       .map(r => [normalizeDate_(r[1]), normalizeTime_(r[2]), String(r[3]), String(r[4]), r[8], Number(r[9]), Number(r[10]), rowSource_(r[13]), String(r[14] || '')]) };
+}
+
+/** v3.22 รันครั้งเดียวจาก Editor: ตั้งสูตรค่าเริ่มต้นของระบบเป็น ABRI-ALL (ระบบเดิมบันทึก ABRI ไว้) — บันทึก AuditLog
+ *  เปลี่ยนกลับ/เลือกสูตรอื่นได้ที่แผงผู้ดูแล → ตั้งค่าระบบ → สูตรประเมินความเสี่ยง */
+function useDefaultRiskModel() {
+  const before = riskModel_();
+  if (before !== RISK_MODEL_DEFAULT) {
+    settingsSave_({ role: 'superadmin', prov: '*', name: 'EDITOR' }, { riskModel: RISK_MODEL_DEFAULT });
+    warmRiskCache();
+  }
+  console.log('สูตรประเมิน: ' + before + ' → ' + riskModel_());
+  return riskModel_();
 }

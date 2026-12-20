@@ -204,13 +204,25 @@ const MapModule = (() => {
     const r = raw.risk; if (!r || r.empty || r.noHistory) return null;
     return { model: r.model, version: r.modelVersion, season: r.season, assessmentYear: r.assessmentYear, end: r.end, latest: r.latest, history: r.history || [], seasons: r.history || [],
       land: r.land, detailed: !!r.detailed, cuts: r.cuts, minHs: r.minHs, weights: r.weights, months: r.months, monthsText: r.monthsText, fullYear: r.fullYear, note: r.note,
-      source: r.source, window: r.window, satellitePolicy: r.satellitePolicy };
+      source: r.source, window: r.window, satellitePolicy: r.satellitePolicy, asOf: r.asOf || '', dataFirst: r.dataFirst || '', monthCoverage: r.monthCoverage || null };
   }
   const span = H => { const a = (H || []).slice().sort((x, y) => x - y); return a.length > 1 ? `${a[0]}–${a[a.length - 1]}` : `${a[0] || '-'}`; };
   /** ข้อความฐานการประเมิน — ใช้ร่วมกันทุกส่วน (สถานะ/ป๊อปอัป/รายงาน) */
+  /** v3.22 ABRI-ALL: ช่วงข้อมูลที่ใช้ประเมิน (เดือนแรก – วันที่ประเมิน) */
+  const allSpan = r => `${r.dataFirst ? Geo.thaiDate(r.dataFirst) : ''} – ${Geo.thaiDate(r.asOf || r.end)}`;
+  const ALL_MODELS = ['ABRIALL', 'ABRIALLM'];
   function riskBasisText(short = false) {
     const r = raw.risk;
     if (!r || r.empty) return '';
+    if (ALL_MODELS.includes(r.model)) {
+      const name = r.model === 'ABRIALLM' ? 'ABRI-ALL-M' : 'ABRI-ALL';
+      if (r.noHistory) return `${name}: ยังไม่มีข้อมูลสำหรับประเมิน`;
+      const how = r.model === 'ABRIALLM'
+        ? 'จุดความร้อนต่อปีโดยเฉลี่ย (แต่ละเดือนของปีเฉลี่ยจากปีที่มีข้อมูลเดือนนั้น แล้วรวม 12 เดือน — ทุกปีและทุกฤดูมีน้ำหนักเท่ากัน)'
+        : 'จำนวนจุดความร้อนรวมทุกปีงบ';
+      return short ? `${name} · ข้อมูลทั้งหมดถึง ${Geo.thaiDate(r.asOf || r.end)} · เทียบภายในจังหวัด`
+        : `${name}: ระดับความเสี่ยงจากข้อมูลจุดความร้อนดาวเทียมทั้งหมด ${allSpan(r)} (ปีงบ ${span(r.history)}) ใช้${how} จัดลำดับด้วย Percentile เทียบพื้นที่ในจังหวัดเดียวกัน: สูงมาก = 10% บนสุด · สูง = ถัดไป 15% · ปานกลาง = ถัดไป 25% · จุดรวมน้อยกว่า ${r.minHs ?? 3} จุด = ต่ำ · ผลปรับตามข้อมูลที่นำเข้าใหม่ · เป็นการประเมินจากข้อมูลที่ผ่านมา ไม่ใช่การทำนาย${r.note ? ` (${r.note})` : ''}`;
+    }
     if (r.model === 'ABRI') {
       if (r.noHistory) return 'ABRI-2Y: ยังไม่มีข้อมูลปีฐานสำหรับประเมิน';
       return short ? `ABRI-2Y · ปีงบ ${r.assessmentYear} (ฐานปีงบ ${span(r.history)}) · เทียบภายในจังหวัด`

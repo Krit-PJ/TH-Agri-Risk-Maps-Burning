@@ -19,10 +19,14 @@ const Report = (() => {
     const r = ctx.risk, src = `แหล่งข้อมูลจุดความร้อนจาก ${hsSourceText(ctx)}`;
     const multiNote = ctx.multi ? ' · <b>ประเมินแยกรายจังหวัด</b> สีระดับความเสี่ยงบนแผนที่จึงเปรียบเทียบข้ามจังหวัดไม่ได้ (เทียบจำนวนจุดจากตาราง)' : '';
     if (!r) return `<ol><li>${ctx.basis || 'ยังไม่มีผลประเมินระดับความเสี่ยง'}</li><li>${src}</li></ol>`;
-    if (r.model !== 'ABRI') return `<ol><li>${ctx.basis}</li><li>${src}</li></ol>`;
+    const all = ['ABRIALL', 'ABRIALLM'].includes(r.model);
+    if (r.model !== 'ABRI' && !all) return `<ol><li>${ctx.basis}</li><li>${src}</li></ol>`;
     const yrs = span(r.history), c = r.cuts || [50, 75, 90];
+    // v3.22 ABRI-ALL: ข้อมูลทั้งหมดถึงวันที่ประเมิน (ระบุวันที่ของชุดข้อมูล)
+    const first = all ? `<li>ระดับความเสี่ยง หมายถึง ระดับความเสี่ยงจากการจัดกลุ่ม${r.model === 'ABRIALLM' ? 'จุดความร้อนต่อปีโดยเฉลี่ย (ปรับตามเดือนที่มีข้อมูล ให้ทุกปีและทุกฤดูมีน้ำหนักเท่ากัน)' : 'จำนวนจุดความร้อนรวม'} จากข้อมูลดาวเทียมทั้งหมด ปีงบ ${yrs} <b>ชุดข้อมูล ณ วันที่ ${Geo.thaiDate(r.asOf || r.end)}</b> (ผลปรับตามข้อมูลที่นำเข้าใหม่)</li>`
+      : `<li>ระดับความเสี่ยง หมายถึง ระดับความเสี่ยงจากการจัดกลุ่มจำนวนจุดความร้อนย้อนหลัง 2 ปีงบประมาณ (ปีงบ ${yrs})</li>`;
     return `<ol>
-      <li>ระดับความเสี่ยง หมายถึง ระดับความเสี่ยงจากการจัดกลุ่มจำนวนจุดความร้อนย้อนหลัง 2 ปีงบประมาณ (ปีงบ ${yrs})</li>
+      ${first}
       <li>จัดกลุ่มด้วยหลักการ Percentile เทียบ${unit}ภายในจังหวัดเดียวกัน เป็นการประเมินความเสี่ยงเชิงประวัติจากการเกิดจุดความร้อนซ้ำในแต่ละพื้นที่ ซึ่งสะท้อนพฤติกรรมการเผาของพื้นที่${multiNote}</li>
       <li>${src}</li>
       <li>เกณฑ์: สูงมาก ≥ P${c[2]} · สูง P${c[1]}–${c[2]} · ปานกลาง P${c[0]}–${c[1]} · ต่ำ &lt; P${c[0]} หรือจุดรวมน้อยกว่า ${r.minHs ?? 3} จุด · เป็นการประเมินจากข้อมูลที่ผ่านมา ไม่ใช่การทำนาย</li>
@@ -49,7 +53,10 @@ const Report = (() => {
     el('pr-table-title').textContent = `จุดความร้อน (HS) ราย${S.unitLabel} — ครบ ${rows.length} ${S.unitLabel}`;
     // v3.15 ลำดับคอลัมน์: ลำดับ · พื้นที่ · ระดับความเสี่ยง (ปีงบฐาน) · HS ช่วงเดียวกันปีที่ผ่านมา · HS ช่วงที่เลือก · เพิ่ม/ลด — หัวคอลัมน์ 2 บรรทัด ตัดที่รอยต่อคำ
     const partial = S.compareMode === 'month' && !S.compareNone;
+    const allM = ['ABRIALL', 'ABRIALLM'].includes(ctx.risk?.model);
     const yrs = ctx.risk?.model === 'ABRI' ? span(ctx.risk.history) : '';
+    const asOfShort = allM ? (d => `${CONFIG.MONTH_SHORT[+d.slice(5, 7)]} ${String(+d.slice(0, 4) + 543).slice(2)}`)(ctx.risk.asOf || ctx.risk.end) : '';
+    const riskSub = yrs ? `(ปีงบ ${yrs})` : allM ? `(ข้อมูลถึง ${+String(ctx.risk.asOf || ctx.risk.end).slice(8, 10)} ${asOfShort})` : '';
     const two = (a, b) => `<span class="l">${a}</span><span class="l">${b}</span>`;
     // v3.20 ผู้ดูแล: ไม่เกิน 3 ปีล่าสุด (ให้พอดี A4 1 หน้า) เรียงปีเก่า → ใหม่ · หัวคอลัมน์ปีงบ · ช่วงที่เลือกเน้น · แนวโน้ม (ทุกปีที่เลือก) · % เทียบปีก่อนหน้า
     //       ผู้ใช้ทั่วไป = หัวคอลัมน์แบบเดิม (v3.15)
@@ -62,7 +69,7 @@ const Report = (() => {
     const N = 5 + cols.length + (trend ? 1 : 0);
     const sp = vals => trend ? `<td class="pr-trend">${Dashboard.spark(vals, 40, 12)}</td>` : '';
     el('pr-table').classList.toggle('pr-adm', adm);
-    el('pr-table').querySelector('thead').innerHTML = `<tr><th class="num">ลำดับ</th><th>${S.unitLabel}</th><th>${S.multi ? two('อำเภอเสี่ยงสูง–สูงมาก', yrs ? `(ปีงบ ${yrs})` : '') : yrs ? two('ระดับความเสี่ยง', `(ปีงบ ${yrs})`) : 'ระดับความเสี่ยง'}</th>${cols.map(c => `<th class="num">${prevHead(c)}</th>`).join('')}<th class="num pr-cur">${curHead}</th>${trend ? `<th class="pr-trend">${two('แนวโน้ม', `${all.length + 1} ช่วง`)}</th>` : ''}<th class="num">${chgHead}</th></tr>`;
+    el('pr-table').querySelector('thead').innerHTML = `<tr><th class="num">ลำดับ</th><th>${S.unitLabel}</th><th>${S.multi ? two('อำเภอเสี่ยงสูง–สูงมาก', riskSub) : riskSub ? two('ระดับความเสี่ยง', riskSub) : 'ระดับความเสี่ยง'}</th>${cols.map(c => `<th class="num">${prevHead(c)}</th>`).join('')}<th class="num pr-cur">${curHead}</th>${trend ? `<th class="pr-trend">${two('แนวโน้ม', `${all.length + 1} ช่วง`)}</th>` : ''}<th class="num">${chgHead}</th></tr>`;
     const lvCell = l => `<span class="lv"><i style="background:${l.color}"></i>${l.label}</span>`;
     const hasExtra = S.unassigned || cols.some(c => c.unassigned);
     const extra = hasExtra ? `<tr><td class="num">–</td><td>ไม่ระบุพื้นที่</td><td>–</td>${cols.map(c => `<td class="num">${pc(c, c.unassigned)}</td>`).join('')}<td class="num pr-cur">${fmt(S.unassigned)}</td>${trend ? '<td></td>' : ''}<td class="num">–</td></tr>` : '';

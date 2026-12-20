@@ -419,6 +419,8 @@ const App = (() => {
     renderCropBar();
     const riskText = info.error ? ` · ประเมินระดับความเสี่ยงไม่สำเร็จ: ${info.error}` : info.basis ? ` · ระดับความเสี่ยง: ${info.basis}` : '';
     el('timeline-status').textContent = `HS สะสม ${Geo.periodText(appliedRange)} · ${landLabel(currentLand())}${crop ? ` · ชนิดพืช: ${crop}` : ''}${riskText}`;
+    // v3.22 คำอธิบายเกณฑ์ในแถบซ้ายตามสูตรที่ใช้จริง (ค่าเริ่มต้น ABRI-ALL)
+    const full = MapModule.riskBasisText(false); if (full && el('risk-method-note')) el('risk-method-note').textContent = full;
   }
   function scopeText() {
     if (current.multi) return current.all ? `ทุกจังหวัดที่มีข้อมูล (${current.multi.length} จังหวัด)` : current.names.length <= 6 ? current.names.join(' · ') : `${current.multi.length} จังหวัด (${current.names.slice(0, 3).join(' · ')} …)`;

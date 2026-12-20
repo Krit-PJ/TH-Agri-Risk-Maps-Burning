@@ -2,7 +2,7 @@
  * GET <web app>/exec?action=api&fn=<fn>&...   เอกสาร: docs/API.md
  *   fn=meta                                       ข้อมูลระบบ เวอร์ชัน สูตรที่ใช้ ช่วงข้อมูล และรายการ endpoint
  *   fn=provinces                                  จังหวัดที่มีข้อมูล (จำนวนจุดพื้นที่เกษตร ช่วงวันที่)
- *   fn=risk&province=62[&level=subdistrict|district][&model=ABRI|M5|M4][&land=][&end=YYYY-MM-DD][&format=json|csv][&key=]
+ *   fn=risk&province=62[&level=subdistrict|district][&model=ABRIALL|ABRIALLM|ABRI|M5|M4][&land=][&end=YYYY-MM-DD][&format=json|csv][&key=]
  *   fn=hotspots&province=62[&land=][&from=][&to=][&district=][&subdistrict=][&crop=][&since=YYYY-MM-DDTHH:mm:ss][&format=json|csv]
  *       v1.4: ทุกแถวมี id (hsID) และ importedAt · since = ดึงเฉพาะจุดที่นำเข้า/ปรับปรุงหลังเวลานั้น (ซิงก์เฉพาะข้อมูลใหม่) · nextSince/totalActive สำหรับรอบถัดไป
  *   fn=compare&province=62[&from=YYYY-MM-DD][&to=YYYY-MM-DD][&level=district|subdistrict][&district=][&subdistrict=][&crop=][&land=][&format=json|csv]
@@ -11,7 +11,7 @@
  * ไม่มี key: ระดับความเสี่ยง (4 ระดับ) + จำนวนจุดปีงบปัจจุบัน · มี key ที่ออกโดยผู้ดูแล: คะแนน 0–100 องค์ประกอบ และเหตุผล
  * key เก็บใน Script Properties (API_KEYS) — ออก/ดู/ยกเลิกที่แผงผู้ดูแล → ตั้งค่าระบบ (v3.11) หรือจาก Editor: createApiKey('ชื่อหน่วยงาน'), listApiKeys(), revokeApiKey('key')
  * ผลลัพธ์เป็นข้อมูลล่าสุดในฐานข้อมูลเสมอ (แคชจะถูกล้างทันทีเมื่อมีการนำเข้า/เปิด-ปิดชุดข้อมูล/เปลี่ยนตั้งค่า) */
-const API_VERSION = '1.6';   // 1.6 (v3.14): ช่วงเริ่มต้น = ปีงบประมาณปัจจุบัน (เหมือนหน้าเว็บ) · 1.5 (v3.13): provinces fiscalYear/hsFiscalYear (HS ปีงบประมาณปัจจุบัน) · 1.4 (v3.10): hotspots id/importedAt + since (ดึงเฉพาะข้อมูลใหม่) · 1.3 (v3.9.3): fn=compare (ตารางเปรียบเทียบเดียวกับหน้าเว็บ) · ตัวกรอง district/subdistrict/crop · 1.2: ABRI-2Y ค่าเริ่มต้น
+const API_VERSION = '1.7';   // 1.7 (v3.22): สูตรค่าเริ่มต้น ABRI-ALL (ข้อมูลทั้งหมดถึงข้อมูลล่าสุด) + ABRI-ALL-M · land หลายประเภท (v3.21) · 1.6 (v3.14): ช่วงเริ่มต้น = ปีงบประมาณปัจจุบัน (เหมือนหน้าเว็บ) · 1.5 (v3.13): provinces fiscalYear/hsFiscalYear (HS ปีงบประมาณปัจจุบัน) · 1.4 (v3.10): hotspots id/importedAt + since (ดึงเฉพาะข้อมูลใหม่) · 1.3 (v3.9.3): fn=compare (ตารางเปรียบเทียบเดียวกับหน้าเว็บ) · ตัวกรอง district/subdistrict/crop · 1.2: ABRI-2Y ค่าเริ่มต้น
 const API_DOCS = 'https://github.com/Krit-PJ/TH-Agri-Risk-Maps-Burning/blob/main/docs/API.md';
 
 function apiKeys_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('API_KEYS') || '{}'); } catch (e) { return {}; } }
@@ -43,13 +43,14 @@ function apiGet_(p) {
       const range = dataRange_(), prov = publicProvinces_();
       return apiOut_(Object.assign(base, {
         activeModel: riskModel_(), models: RISK_MODEL_LABELS,
+        abriAll: { versions: ABRI_ALL_VERSION, cuts: ABRI_CUTS, minHotspots: ABRI_MIN_HS, asOf: dataRange_().last, dataFirst: dataRange_().first },
         abri: { version: ABRI_VERSION, cuts: ABRI_CUTS, minHotspots: ABRI_MIN_HS, defaultEnd: defaultEnd_(), assessmentYear: defaultEnd_() ? abriYear_(defaultEnd_()) : null },
         model5: { version: M5_VERSION, cuts: M5_CUTS, weights: M5_W, minHotspots: M5_MIN_HS, gridM: M5_GRID_M, maxYears: M5_MAX_YEARS, defaultEnd: defaultEnd_() },
         satellitePolicy: SAT_POLICY_TEXT, dataMonths: dataMonths_(), model4: { version: M4_BASE.version, baseSeasons: M4_BASE.baseSeasons, satellite: M4_BASE.satellite, gridM: M4_BASE.gridM, cuts: M4_CUTS },
         source: hsSource_(), data: { first: range.first, last: range.last, provinces: prov.length },
         landTypes: LAND_TYPES, defaultLand: DEFAULT_LAND, levels: RISK_LEVEL_LABELS, detailed: detailed,
         defaultPeriod: apiDefaultPeriod_(), incrementalSync: 'ดึงเฉพาะข้อมูลใหม่: fn=provinces (updatedAt เปลี่ยนเมื่อข้อมูลจังหวัดเปลี่ยน) → fn=hotspots&since=<nextSince ครั้งก่อน> แล้วรวมด้วย id · ถ้าจำนวนจุดหลังรวมไม่เท่า totalActive ให้ดึงใหม่ทั้งจังหวัด', sameAsWebsite: 'ทุก endpoint ใช้ข้อมูลและกติกาเดียวกับหน้าเว็บ (ชุดข้อมูลที่เปิดใช้งาน นโยบายดาวเทียม สูตรที่ตั้งค่า การเทียบช่วงเดียวกันปีก่อน)',
-        endpoints: ['fn=meta', 'fn=provinces', 'fn=risk&province=XX&level=subdistrict|district&model=ABRI|M5|M4&land=&end=&format=json|csv&key=',
+        endpoints: ['fn=meta', 'fn=provinces', 'fn=risk&province=XX&level=subdistrict|district&model=ABRIALL|ABRIALLM|ABRI|M5|M4&land=&end=&format=json|csv&key=',
           'fn=hotspots&province=XX&land=&from=&to=&district=&subdistrict=&crop=&since=YYYY-MM-DDTHH:mm:ss&format=json|csv',
           'fn=compare&province=XX&from=&to=&level=district|subdistrict&district=&subdistrict=&crop=&land=&format=json|csv'] }), 'json');
     }
@@ -76,7 +77,7 @@ function apiGet_(p) {
       if (fmt === 'csv') return apiCsv_(header, rows.map(o => header.map(h => o[h])));
       return apiOut_(Object.assign(base, {
         province: prov, provinceName: PROVINCES[prov], level: level, model: r.model, modelLabel: RISK_MODEL_LABELS[r.model] || r.model, modelVersion: r.modelVersion || '',
-        fallback: r.fallback || '', land: r.land, assessmentYear: r.assessmentYear || null, baseYears: r.baseYears || null, months: r.months || null, monthsText: r.monthsText || '', source: r.source, season: r.season, history: r.history || [], end: r.end, latest: r.latest,
+        fallback: r.fallback || '', land: r.land, assessmentYear: r.assessmentYear || null, baseYears: r.baseYears || null, months: r.months || null, monthsText: r.monthsText || '', source: r.source, season: r.season, history: r.history || [], end: r.end, latest: r.latest, asOf: r.asOf || null, dataFirst: r.dataFirst || null,
         currentWindow: r.window || null, detailed: detailed, columns: header, rows: rows,
         note: 'คะแนนเป็นลำดับเชิงเปรียบเทียบสำหรับจัดลำดับการเฝ้าระวัง ไม่ใช่ความน่าจะเป็นการเผา' }), 'json');
     }
